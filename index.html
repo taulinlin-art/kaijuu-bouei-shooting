@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>怪獣防衛シューティング</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0d0714; --panel:#1a0f24; --panel2:#241433; --ink:#fff4e0; --muted:#d8bfa8;
+    --red:#ff3b2f; --orange:#ff8a1e; --yellow:#ffd21f; --cyan:#39e6ff; --line:#4a2b5e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Zen Kaku Gothic New",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  button,[role="button"]{min-height:2.25rem}
+  .wrap{max-width:1020px;margin:0 auto;padding:14px 14px 28px}
+  /* header strip */
+  .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .tag{background:var(--red);color:#fff;font-weight:900;font-size:.72rem;letter-spacing:.14em;padding:5px 9px;border-radius:4px}
+  .brand h1{font-size:1.25rem;margin:0;font-weight:900;letter-spacing:.04em}
+  .brand h1 span{color:var(--yellow)}
+  .top-actions{display:flex;gap:8px;align-items:center}
+  .btn{appearance:none;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font-family:inherit;font-weight:900;font-size:.85rem;padding:8px 14px;border-radius:8px;cursor:pointer;min-height:40px}
+  .btn:hover{border-color:var(--orange)}
+  .btn.primary{background:var(--red);border-color:#ff7a5c;color:#fff;box-shadow:0 4px 0 #7d130c}
+  .btn.primary:active{transform:translateY(2px);box-shadow:0 2px 0 #7d130c}
+  .btn:focus-visible, .stage:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+  /* HUD */
+  .hud{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+  .hud .cell{background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+  .hud .lab{font-size:.65rem;letter-spacing:.16em;color:var(--muted);font-weight:700}
+  .hud .val{font-family:"Archivo Black",sans-serif;font-size:1.15rem;line-height:1.15;white-space:nowrap;overflow:hidden}
+  .hud .val small{font-family:"Zen Kaku Gothic New",sans-serif;font-size:.7rem;font-weight:700;color:var(--muted)}
+  .hearts{color:var(--red);letter-spacing:.15em;font-size:1.05rem}
+  .hearts .off{color:#4a3555}
+  /* gauge */
+  .gauge-row{display:flex;align-items:center;gap:10px;background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px}
+  .gauge-row .g-lab{font-weight:900;font-size:.8rem;letter-spacing:.08em;white-space:nowrap}
+  .gauge-row .g-lab em{font-style:normal;color:var(--cyan)}
+  .gauge-track{flex:1;height:18px;background:#0a0512;border:1.5px solid var(--line);border-radius:99px;overflow:hidden;position:relative}
+  .gauge-fill{height:100%;width:0%;background:linear-gradient(90deg,#0e7ea8,var(--cyan));transition:width .12s linear}
+  .gauge-track.max .gauge-fill{background:linear-gradient(90deg,var(--orange),var(--yellow));animation:pulse .5s infinite alternate}
+  @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.55)}}
+  .gauge-hint{font-size:.75rem;color:var(--muted);font-weight:700;white-space:nowrap}
+  .gauge-hint b{color:var(--yellow)}
+  @media (max-width:560px){ .gauge-hint{display:none} }
+  /* stage */
+  .stage-wrap{position:relative;border-radius:12px;overflow:hidden;border:2px solid #5b2a1e;box-shadow:0 18px 50px rgba(0,0,0,.55);background:#160a1e}
+  canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#2a0f1e;touch-action:none}
+  .stage{outline:none}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:rgba(10,4,18,.72);backdrop-filter:blur(2px)}
+  .overlay[hidden]{display:none}
+  .overlay .kicker{font-size:.72rem;letter-spacing:.3em;color:var(--yellow);font-weight:900;margin-bottom:8px}
+  .overlay h2{margin:0 0 8px;font-size:clamp(1.6rem,5.5vw,2.6rem);font-weight:900;line-height:1.15;text-shadow:0 3px 0 #7d130c}
+  .overlay h2 span{color:var(--yellow)}
+  .overlay p{margin:0 0 16px;color:#ffe9d2;font-weight:700;font-size:.92rem;line-height:1.7;max-width:34em}
+  .overlay .big-btn{font-size:1.05rem;padding:12px 30px;border-radius:10px}
+  .overlay .final{font-family:"Archivo Black",sans-serif;font-size:1rem;color:var(--cyan);margin-bottom:14px}
+  /* enemy intel */
+  .intel{display:flex;gap:8px;align-items:stretch;background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:9px 12px;margin-top:10px}
+  .intel .face{width:44px;height:44px;flex-shrink:0;background:var(--red);color:#fff;font-weight:900;font-size:1.3rem;border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #7d130c}
+  .intel .txt{min-width:0}
+  .intel .name{font-weight:900;font-size:.95rem}
+  .intel .name .type{color:var(--yellow);font-size:.72rem;letter-spacing:.12em;margin-left:6px}
+  .intel .desc{font-size:.8rem;color:var(--muted);font-weight:500;line-height:1.55}
+  .intel .weak{margin-left:auto;text-align:right;flex-shrink:0}
+  .intel .weak .w-lab{font-size:.62rem;letter-spacing:.16em;color:var(--muted);font-weight:700}
+  .intel .weak .w-val{color:#ff5d47;font-weight:900;font-size:.9rem}
+  /* how to */
+  .howto{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  @media (max-width:640px){.howto{grid-template-columns:1fr}}
+  .howto .card{background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:11px 13px}
+  .howto h3{margin:0 0 7px;font-size:.85rem;font-weight:900;letter-spacing:.05em;color:var(--yellow)}
+  .howto ul{margin:0;padding-left:1.1em;font-size:.83rem;line-height:1.75;font-weight:500;color:#ffeeda}
+  kbd{background:#0a0512;border:1.5px solid #6b4a86;border-bottom-width:3px;border-radius:5px;padding:1px 7px;font-family:inherit;font-weight:900;font-size:.78rem;color:#fff}
+  /* first screen (header + HUD + stage + touch controls) */
+  .play-screen{display:contents}
+  /* touch controls — in-flow bar directly under the stage on touch devices,
+     so the game and the controls share one screen (no scrolling, no gap) */
+  .touch{display:none;margin-top:12px;gap:12px;justify-content:space-between;align-items:flex-end}
+  @media (pointer:coarse){
+    .touch{display:flex;margin-top:0;
+      padding:10px 6px calc(10px + env(safe-area-inset-bottom));
+      touch-action:none}
+  }
+  .dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}
+  .dpad button,.fire-btn{appearance:none;border:2px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;font-weight:900;font-size:1.05rem;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+  .dpad button:active,.fire-btn:active{background:var(--orange);color:#1a0b00}
+  .dpad .up{grid-column:2;grid-row:1}.dpad .left{grid-column:1;grid-row:2}.dpad .right{grid-column:3;grid-row:2}.dpad .down{grid-column:2;grid-row:3}
+  .fire-btn{width:92px;height:92px;border-radius:50%;background:var(--red);border-color:#ff7a5c;color:#fff;font-size:.95rem;box-shadow:0 5px 0 #7d130c}
+  .fire-btn.beam{background:var(--yellow);color:#3a2400;border-color:#fff0a0;box-shadow:0 5px 0 #8a6a00}
+  .foot{margin-top:14px;font-size:.75rem;color:var(--muted);font-weight:500;line-height:1.7;text-align:center}
+  @media (max-width:560px){
+    /* compact top area so game + controls fit one phone screen */
+    .wrap{padding:0 0 20px}
+    .topbar{margin-bottom:6px;gap:6px}
+    .brand{gap:7px}
+    .brand .tag{font-size:.62rem;padding:4px 7px}
+    .brand h1{font-size:1rem}
+    .top-actions{gap:6px}
+    .top-actions .btn{font-size:.75rem;padding:6px 10px;min-height:34px}
+    .hud{gap:5px;margin-bottom:6px}
+    .hud .cell{padding:5px 7px;border-radius:6px}
+    .hud .lab{font-size:.52rem;letter-spacing:.08em}
+    .hud .val{font-size:.92rem}
+    .hud .val small{font-size:.58rem}
+    .hearts{font-size:.85rem;letter-spacing:.08em}
+    .gauge-row{padding:6px 10px;margin-bottom:8px;gap:8px}
+    .gauge-row .g-lab{font-size:.7rem}
+    .gauge-track{height:14px}
+    .dpad{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}
+    .fire-btn{width:84px;height:84px}
+    .foot{display:none}
+    .overlay{padding:10px 12px;overflow-y:auto}
+    .overlay .kicker{display:none}
+    .overlay h2{font-size:1.25rem;margin-bottom:5px}
+    .overlay p{font-size:.72rem;line-height:1.55;margin-bottom:9px}
+    .overlay .big-btn{font-size:.92rem;padding:9px 22px}
+    .overlay .ctrl-hint{display:none}
+    .overlay .final{font-size:.85rem;margin-bottom:9px}
+  }
+  /* phones: the first screen fills the whole viewport — the stage stretches
+     to use every leftover pixel between the HUD and the touch controls,
+     edge to edge, instead of sitting small at the top of the page */
+  @media (max-width:640px){
+    .play-screen{display:flex;flex-direction:column;height:100dvh;max-height:100dvh;padding:8px 6px 0;gap:0}
+    .stage-wrap{flex:1 1 auto;min-height:0;display:flex;border-radius:8px;border-width:1.5px;box-shadow:none}
+    .stage-wrap canvas{flex:1;width:100%;height:100%;aspect-ratio:auto}
+    .touch{flex-shrink:0}
+    .intel{margin:12px 10px 0}
+    .howto{margin-left:10px;margin-right:10px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="play-screen">
+  <div class="topbar">
+    <div class="brand">
+      <span class="tag">防衛軍</span>
+      <h1>怪獣防衛<span>シューティング</span></h1>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="muteBtn" type="button" aria-pressed="false">音：ON</button>
+      <button class="btn" id="restartBtn" type="button">最初から</button>
+    </div>
+  </div>
+
+  <div class="hud" aria-label="ゲーム状況">
+    <div class="cell"><div class="lab">SCORE スコア</div><div class="val" id="hudScore">0</div></div>
+    <div class="cell"><div class="lab">WAVE ウェーブ</div><div class="val" id="hudWave">1</div></div>
+    <div class="cell"><div class="lab">FIGHTER 耐久</div><div class="val hearts" id="hudHp">♥♥♥</div></div>
+    <div class="cell"><div class="lab">ENEMY 怪獣</div><div class="val" id="hudEnemy">— <small id="hudEnemyHp"></small></div></div>
+  </div>
+
+  <div class="gauge-row">
+    <div class="g-lab">必殺ゲージ <em>BEAM</em></div>
+    <div class="gauge-track" id="gaugeTrack"><div class="gauge-fill" id="gaugeFill"></div></div>
+    <div class="gauge-hint" id="gaugeHint">弱点を撃つと速く溜まる</div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="game" class="stage" width="960" height="540" tabindex="0" aria-label="ゲーム画面。矢印キーで移動、スペースキーで射撃します。"></canvas>
+
+    <div class="overlay" id="titleOverlay">
+      <div class="kicker">KAIJU DEFENSE FORCE</div>
+      <h2>怪獣出現！<br><span>弱点</span>を撃ち抜け</h2>
+      <p>防衛軍の戦闘機で出撃。怪獣の光る弱点（コア）を狙えば大ダメージ＆必殺ゲージが速く溜まるのだ。<br>
+      ゲージMAXで <b>スペース</b> を押すと必殺光線——ただし怪獣が避けることもある。火球は絶対に避けること。</p>
+      <button class="btn primary big-btn" id="startBtn" type="button">▶ 出撃する</button>
+      <p class="ctrl-hint" style="margin-top:12px;font-size:.78rem;color:#d8bfa8">操作： <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 移動 ／ <kbd>Space</kbd> 射撃・必殺光線</p>
+    </div>
+
+    <div class="overlay" id="endOverlay" hidden>
+      <div class="kicker" id="endKicker">MISSION RESULT</div>
+      <h2 id="endTitle">戦闘機、大破…</h2>
+      <p id="endText"></p>
+      <div class="final" id="endScore"></div>
+      <button class="btn primary big-btn" id="retryBtn" type="button">もう一度出撃</button>
+    </div>
+  </div>
+
+  <div class="touch" aria-label="タッチ操作">
+    <div class="dpad">
+      <button type="button" class="up" data-k="up" aria-label="上">▲</button>
+      <button type="button" class="left" data-k="left" aria-label="左">◀</button>
+      <button type="button" class="right" data-k="right" aria-label="右">▶</button>
+      <button type="button" class="down" data-k="down" aria-label="下">▼</button>
+    </div>
+    <button type="button" class="fire-btn" id="fireBtn">射撃</button>
+  </div>
+ </div>
+
+  <div class="intel" id="intel">
+    <div class="face" id="intelFace" aria-hidden="true">？</div>
+    <div class="txt">
+      <div class="name"><span id="intelName">待機中</span><span class="type" id="intelType"></span></div>
+      <div class="desc" id="intelDesc">「出撃する」を押すと、ランダムで怪獣が出現する。陸・空・海、どのタイプが来るかは分からない。</div>
+    </div>
+    <div class="weak"><div class="w-lab">WEAK POINT</div><div class="w-val" id="intelWeak">光るコア</div></div>
+  </div>
+
+  <div class="howto">
+    <div class="card">
+      <h3>遊び方</h3>
+      <ul>
+        <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>（WASDでも可）で戦闘機を動かす</li>
+        <li><kbd>Space</kbd> を押しっぱなしで連射。弾は真上に出る</li>
+        <li>怪獣の<b style="color:#ff5d47">光るコア＝弱点</b>を撃つと大ダメージ。体に当てても少ししか減らない</li>
+        <li>怪獣の火球に当たると耐久−1。3回当たると撃墜</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>必殺光線と怪獣のタイプ</h3>
+      <ul>
+        <li>弱点を撃つほど<b style="color:#39e6ff">必殺ゲージ</b>が速く溜まる</li>
+        <li>ゲージMAXで <kbd>Space</kbd> を押すと必殺光線。弱点に当たれば超大ダメージ</li>
+        <li>ただし怪獣は光線を<b>避けることがある</b>（ダッシュ／潜水／急上昇）。外してもゲージは消費する</li>
+        <li><b>陸上型</b>は地上を歩行、<b>飛行型</b>は空を舞い、<b>海洋型</b>は海に潜って姿を消す。潜水中は攻撃が届かない</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="foot">キーボードで遊ぶゲームです。ゲーム画面をクリックしてからキーを押すと確実に反応します。ウェーブが進むほど怪獣は硬く、火球は速くなります。</p>
+</div>
+
+<script>
+(function(){
+"use strict";
+var W=960,H=540,GROUND=404;
+/* portrait phones get a tall 540x860 field so the stage can fill the screen;
+   everything else keeps the wide 960x540 field */
+function computeLayout(){ var p=window.innerWidth<=640&&window.innerHeight>window.innerWidth; return p?{w:540,h:860}:{w:960,h:540}; }
+var cv=document.getElementById('game'), ctx=cv.getContext('2d');
+(function(){ var m=computeLayout(); W=m.w; H=m.h; GROUND=Math.round(H*0.748); cv.width=W; cv.height=H; })();
+var hudScore=document.getElementById('hudScore'), hudWave=document.getElementById('hudWave'),
+    hudHp=document.getElementById('hudHp'), hudEnemy=document.getElementById('hudEnemy'),
+    hudEnemyHp=document.getElementById('hudEnemyHp'),
+    gaugeFill=document.getElementById('gaugeFill'), gaugeTrack=document.getElementById('gaugeTrack'),
+    gaugeHint=document.getElementById('gaugeHint'),
+    titleOverlay=document.getElementById('titleOverlay'), endOverlay=document.getElementById('endOverlay'),
+    fireBtn=document.getElementById('fireBtn');
+
+/* ---------- audio (synth, no files) ---------- */
+var AC=null, muted=false;
+function ac(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
+function beep(f,d,type,g,slide){
+  if(muted) return; var a=ac(); if(!a) return;
+  var o=a.createOscillator(), gn=a.createGain(), t=a.currentTime;
+  o.type=type||'square'; o.frequency.setValueAtTime(f,t);
+  if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,slide),t+d);
+  gn.gain.setValueAtTime(g||0.05,t); gn.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  o.connect(gn); gn.connect(a.destination); o.start(t); o.stop(t+d);
+}
+var sfx={
+  shoot:function(){beep(880,0.07,'square',0.025,220);},
+  hit:function(){beep(300,0.06,'square',0.04,140);},
+  weak:function(){beep(1250,0.1,'square',0.05,500);},
+  hurt:function(){beep(160,0.3,'sawtooth',0.09,50);},
+  beam:function(){beep(90,0.7,'sawtooth',0.10,1400);},
+  dodge:function(){beep(500,0.22,'sine',0.07,1200);},
+  boom:function(){beep(70,0.8,'sawtooth',0.12,30);},
+  splash:function(){beep(400,0.25,'sine',0.05,90);},
+  clear:function(){beep(660,0.12,'square',0.06); setTimeout(function(){beep(880,0.12,'square',0.06);},110); setTimeout(function(){beep(1320,0.25,'square',0.06);},230);}
+};
+document.getElementById('muteBtn').addEventListener('click',function(){
+  muted=!muted; this.textContent=muted?'音：OFF':'音：ON'; this.setAttribute('aria-pressed',muted?'true':'false'); if(!muted)ac();
+});
+
+/* ---------- kaiju definitions ---------- */
+var KAIJU=[
+ {type:'land', face:'陸', name:'地殻怪獣 ゴラドン', weakLabel:'胸のコア', desc:'地上をのし歩く陸上型。ゆっくりだが体が硬く、火球は太い。胸で脈打つコアが弱点。'},
+ {type:'land', face:'陸', name:'装甲怪獣 テツガロン', weakLabel:'胸のコア', desc:'陸上型。左右に大きく踏み込んで進む。装甲が厚いぶん、弱点以外はほとんど効かない。'},
+ {type:'fly',  face:'空', name:'超音速怪獣 ヴェルギア', weakLabel:'腹のコア', desc:'空を舞う飛行型。上下に波打ちながら飛び回る。腹のコアを下から撃ち抜け。'},
+ {type:'fly',  face:'空', name:'夜空怪獣 ノクターン', weakLabel:'腹のコア', desc:'飛行型。動きが速く火球も速い。羽ばたきの合間、腹のコアが大きく光る。'},
+ {type:'sea',  face:'海', name:'深海怪獣 ネレギオン', weakLabel:'頭のコア', desc:'海洋型。海に潜ると攻撃が届かない。浮上した一瞬に、頭のコアを狙え。'},
+ {type:'sea',  face:'海', name:'大海怪獣 アビサール', weakLabel:'頭のコア', desc:'海洋型。潜水と浮上を繰り返し、浮上ざまに火球を吐く。波紋が出たら浮上の合図。'}
+];
+
+/* ---------- state ---------- */
+var keys={up:false,down:false,left:false,right:false,fire:false};
+var state='title'; // title | play | waveclear | over
+var score=0, wave=0, gauge=0, shake=0, frame=0, waveTimer=0, lastBeamResult='';
+var player, kaiju, bullets, fireballs, parts, beamFx;
+
+function resetPlayer(){ player={x:W/2,y:H-90,hp:3,inv:0,cool:0}; }
+function resetFx(){ bullets=[]; fireballs=[]; parts=[]; beamFx=null; }
+
+function spawnKaiju(){
+  var def=KAIJU[Math.floor(Math.random()*KAIJU.length)];
+  var hp=90+wave*28;
+  kaiju={
+    def:def, type:def.type, hp:hp, maxHp:hp,
+    x:W/2, y:def.type==='land'?GROUND-104:(def.type==='fly'?Math.round(H*0.24):GROUND-74),
+    vx:0, t:Math.random()*1000, fireT:90+Math.random()*60,
+    flash:0, weakFlash:0, dead:false, deadT:0,
+    submerged:false, subT:150+Math.random()*120, dir:Math.random()<0.5?-1:1,
+    dodgeT:0, dodging:0, baseY:def.type==='fly'?Math.round(H*0.24):0
+  };
+  document.getElementById('intelFace').textContent=def.face;
+  document.getElementById('intelName').textContent=def.name;
+  document.getElementById('intelType').textContent=def.type==='land'?'陸上型':(def.type==='fly'?'飛行型':'海洋型');
+  document.getElementById('intelDesc').textContent=def.desc;
+  document.getElementById('intelWeak').textContent=def.weakLabel;
+}
+
+/* weak point position (world coords) */
+function weakPos(k){
+  if(k.type==='land') return {x:k.x, y:k.y-58, r:17};
+  if(k.type==='fly')  return {x:k.x, y:k.y+16, r:15};
+  return {x:k.x, y:k.y-64, r:15}; // sea: head
+}
+/* rough body hit test */
+function bodyHit(k,bx,by){
+  if(k.type==='land') return Math.abs(bx-k.x)<62 && by>k.y-128 && by<k.y+6;
+  if(k.type==='fly')  return Math.abs(bx-k.x)<78 && Math.abs(by-k.y)<34;
+  if(k.submerged) return false;
+  return Math.abs(bx-k.x)<54 && by>k.y-84 && by<k.y+8;
+}
+
+function burst(x,y,color,n,spd){
+  for(var i=0;i<n;i++){ var a=Math.random()*Math.PI*2, s=(0.4+Math.random())*(spd||3);
+    parts.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-0.6,life:22+Math.random()*20,color:color,r:2+Math.random()*3}); }
+}
+
+/* ---------- beam ---------- */
+function fireBeam(){
+  gauge=0; lastBeamResult='';
+  var k=kaiju, wp=weakPos(k);
+  /* dodge check: sea can dive, fly can surge, land can dash */
+  var dodgeChance = k.type==='sea' ? (k.submerged?1:0.42) : (k.type==='fly'?0.45:0.32);
+  var dodged = Math.random()<dodgeChance;
+  beamFx={t:0, dodged:dodged, x:player.x};
+  sfx.beam();
+  if(dodged){
+    k.dodging=26; k.dodgeDir = (k.x<W/2)?1:-1; if(k.type==='sea'&&!k.submerged){k.submerged=true;k.subT=110;sfx.splash();}
+    sfx.dodge(); lastBeamResult='回避された！';
+  }else{
+    /* beam hits weak point if player roughly aligned, else body */
+    var aligned=Math.abs(player.x-wp.x)<70;
+    var dmg=aligned?46:16;
+    damageKaiju(dmg, aligned, wp.x, wp.y);
+    lastBeamResult=aligned?'弱点に直撃！':'直撃！';
+    shake=Math.max(shake,10);
+  }
+}
+function damageKaiju(dmg,isWeak,x,y){
+  if(!kaiju||kaiju.dead) return;
+  kaiju.hp-=dmg;
+  if(isWeak){ kaiju.weakFlash=8; burst(x,y,'#ffd21f',10,3.4); sfx.weak(); score+=60; }
+  else { kaiju.flash=5; burst(x,y,'#ff8a1e',5,2.4); sfx.hit(); score+=10; }
+  if(kaiju.hp<=0 && !kaiju.dead){
+    kaiju.dead=true; kaiju.deadT=0; kaiju.hp=0;
+    score+=500+wave*100; sfx.boom(); shake=16;
+    burst(kaiju.x,kaiju.y-50,'#ff3b2f',36,5); burst(kaiju.x,kaiju.y-50,'#ffd21f',24,4);
+  }
+}
+
+/* ---------- flow ---------- */
+function startGame(){
+  score=0; wave=0; gauge=0; resetPlayer(); resetFx(); nextWave();
+  titleOverlay.hidden=true; endOverlay.hidden=true; state='play'; cv.focus();
+  /* on phones, jump back to the top so the stage sits above the fixed controls */
+  if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches) window.scrollTo(0,0);
+}
+function nextWave(){
+  wave++; resetFx(); spawnKaiju(); waveTimer=110; state='play';
+}
+function gameOver(){
+  state='over'; sfx.boom();
+  document.getElementById('endKicker').textContent='MISSION FAILED';
+  document.getElementById('endTitle').innerHTML='戦闘機、大破…';
+  document.getElementById('endText').textContent='街は怪獣に任せるしかないのか——いや、防衛軍は諦めないのだ。弱点を狙う精度を上げて、再出撃しよう。';
+  document.getElementById('endScore').textContent='SCORE '+score+' ／ WAVE '+wave+' 到達';
+  endOverlay.hidden=false;
+}
+document.getElementById('startBtn').addEventListener('click',function(){ac();startGame();});
+document.getElementById('retryBtn').addEventListener('click',function(){ac();startGame();});
+document.getElementById('restartBtn').addEventListener('click',function(){ac();startGame();});
+
+/* ---------- input ---------- */
+var KEYMAP={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right'};
+window.addEventListener('keydown',function(e){
+  if(e.code==='Space'){ keys.fire=true; e.preventDefault(); if(state==='title'){ac();startGame();} }
+  else if(KEYMAP[e.code]){ keys[KEYMAP[e.code]]=true; e.preventDefault(); }
+});
+window.addEventListener('keyup',function(e){
+  if(e.code==='Space'){ keys.fire=false; e.preventDefault(); }
+  else if(KEYMAP[e.code]){ keys[KEYMAP[e.code]]=false; e.preventDefault(); }
+});
+cv.addEventListener('pointerdown',function(){ cv.focus(); });
+function bindHold(el,on,off){
+  el.addEventListener('pointerdown',function(e){e.preventDefault(); el.setPointerCapture(e.pointerId); on();});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(ev){ el.addEventListener(ev,function(){off();}); });
+}
+document.querySelectorAll('.dpad button').forEach(function(b){
+  var k=b.getAttribute('data-k');
+  bindHold(b,function(){keys[k]=true;},function(){keys[k]=false;});
+});
+bindHold(fireBtn,function(){keys.fire=true; if(state==='title'){ac();startGame();}},function(){keys.fire=false;});
+
+/* ---------- update ---------- */
+function update(){
+  frame++;
+  if(state==='waveclear'){ waveTimer--; if(waveTimer<=0) nextWave(); }
+  if(state!=='play'&&state!=='waveclear') return;
+  var k=kaiju; if(!k) return;
+
+  /* player */
+  var sp=5.2;
+  if(keys.left) player.x-=sp; if(keys.right) player.x+=sp;
+  if(keys.up) player.y-=sp; if(keys.down) player.y+=sp;
+  player.x=Math.max(24,Math.min(W-24,player.x));
+  player.y=Math.max(Math.round(H*0.35),Math.min(H-26,player.y));
+  if(player.inv>0) player.inv--;
+  if(player.cool>0) player.cool--;
+
+  /* shooting / beam */
+  if(keys.fire && player.cool<=0){
+    if(gauge>=100){ fireBeam(); player.cool=34; }
+    else{
+      bullets.push({x:player.x-9,y:player.y-18},{x:player.x+9,y:player.y-18});
+      player.cool=8; sfx.shoot();
+    }
+  }
+
+  /* kaiju movement */
+  k.t++;
+  if(k.flash>0)k.flash--; if(k.weakFlash>0)k.weakFlash--;
+  if(k.dead){ k.deadT++; if(k.deadT===50){ sfx.clear(); state='waveclear'; waveTimer=130; } }
+  else if(k.dodging>0){
+    k.dodging--;
+    if(k.type==='land') k.x+=k.dodgeDir*11;
+    if(k.type==='fly'){ k.x+=k.dodgeDir*9; k.y-=4; }
+    k.x=Math.max(90,Math.min(W-90,k.x));
+  }
+  else if(k.type==='land'){
+    k.x+=k.dir*(1.1+wave*0.08);
+    if(k.x>W-130){k.dir=-1;} if(k.x<130){k.dir=1;}
+    k.y=GROUND-12+Math.sin(k.t*0.11)*2.5; /* stomp bob, feet near ground */
+  }
+  else if(k.type==='fly'){
+    k.x+=k.dir*(1.9+wave*0.12);
+    if(k.x>W-110){k.dir=-1;} if(k.x<110){k.dir=1;}
+    k.baseY=H*0.22+Math.sin(k.t*0.008)*26;
+    k.y=k.baseY+Math.sin(k.t*0.045)*30;
+  }
+  else if(k.type==='sea'){
+    k.subT--;
+    if(!k.submerged){
+      k.x+=k.dir*(1.0+wave*0.07);
+      if(k.x>W-120){k.dir=-1;} if(k.x<120){k.dir=1;}
+      k.y=GROUND-6+Math.sin(k.t*0.06)*4;
+      if(k.subT<=0){ k.submerged=true; k.subT=120+Math.random()*110; sfx.splash(); burst(k.x,GROUND+28,'#7fd8ff',14,2.6); }
+    }else{
+      k.x+=k.dir*1.6; if(k.x>W-110){k.dir=-1;} if(k.x<110){k.dir=1;}
+      if(k.subT<=0){ k.submerged=false; k.subT=200+Math.random()*130; sfx.splash(); burst(k.x,GROUND+28,'#7fd8ff',18,3.2); }
+    }
+  }
+
+  /* kaiju fireballs */
+  if(!k.dead && k.dodging<=0 && !(k.type==='sea'&&k.submerged)){
+    k.fireT--;
+    if(k.fireT<=0){
+      k.fireT=Math.max(46,104-wave*5)+Math.random()*40;
+      var mx=k.x, my=k.type==='land'?k.y-108:(k.type==='fly'?k.y+2:k.y-72);
+      var dx=player.x-mx, dy=player.y-my, len=Math.hypot(dx,dy)||1;
+      var fs=2.5+wave*0.16+Math.random()*0.5;
+      fireballs.push({x:mx,y:my,vx:dx/len*fs,vy:dy/len*fs,r:9+Math.random()*4,t:0});
+    }
+  }
+
+  /* bullets */
+  for(var i=bullets.length-1;i>=0;i--){
+    var b=bullets[i]; b.y-=11;
+    var hit=false;
+    if(!k.dead){
+      var wp=weakPos(k);
+      if(!(k.type==='sea'&&k.submerged) && Math.hypot(b.x-wp.x,b.y-wp.y)<wp.r+5){
+        damageKaiju(8,true,wp.x,wp.y); gauge=Math.min(100,gauge+7); hit=true;
+      }else if(bodyHit(k,b.x,b.y)){
+        damageKaiju(1,false,b.x,b.y); gauge=Math.min(100,gauge+2); hit=true;
+      }
+    }
+    if(hit||b.y<-12) bullets.splice(i,1);
+  }
+
+  /* fireballs */
+  for(var j=fireballs.length-1;j>=0;j--){
+    var f=fireballs[j]; f.x+=f.vx; f.y+=f.vy; f.t++;
+    if(player.inv<=0 && Math.hypot(f.x-player.x,f.y-player.y)<f.r+15){
+      fireballs.splice(j,1); player.hp--; player.inv=100; shake=12; sfx.hurt();
+      burst(player.x,player.y,'#ff3b2f',16,3.6);
+      if(player.hp<=0){ updateHud(); gameOver(); return; }
+      continue;
+    }
+    if(f.x<-30||f.x>W+30||f.y<-30||f.y>H+30) fireballs.splice(j,1);
+  }
+
+  /* beam fx timer */
+  if(beamFx){ beamFx.t++; if(beamFx.t>26) beamFx=null; }
+
+  /* particles */
+  for(var p=parts.length-1;p>=0;p--){ var q=parts[p]; q.x+=q.vx; q.y+=q.vy; q.vy+=0.06; q.life--; if(q.life<=0)parts.splice(p,1); }
+
+  if(shake>0) shake*=0.88; if(shake<0.3)shake=0;
+  updateHud();
+}
+
+function updateHud(){
+  hudScore.textContent=score;
+  hudWave.textContent=wave||1;
+  var h=''; for(var i=0;i<3;i++) h+=(player&&i<player.hp)?'♥':'<span class="off">♥</span>';
+  hudHp.innerHTML=h;
+  if(kaiju){ hudEnemy.childNodes[0].textContent=kaiju.def.name.split(' ').pop()+' '; hudEnemyHp.textContent='HP '+Math.max(0,Math.ceil(kaiju.hp))+'/'+kaiju.maxHp; }
+  gaugeFill.style.width=gauge+'%';
+  gaugeTrack.classList.toggle('max',gauge>=100);
+  gaugeHint.innerHTML = gauge>=100 ? '<b>必殺光線 発射可能！ Spaceを押せ</b>' : '弱点を撃つと速く溜まる';
+  fireBtn.textContent = gauge>=100 ? '必殺光線' : '射撃';
+  fireBtn.classList.toggle('beam',gauge>=100);
+}
+
+/* ---------- drawing ---------- */
+function drawKaijuLand(k){
+  var x=k.x,y=k.y, s=k.dead?Math.max(0,1-k.deadT/45):1;
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.translate(-x,-y);
+  ctx.fillStyle=k.flash>0?'#ffb3a0':'#17101f';
+  /* tail */
+  ctx.beginPath(); ctx.moveTo(x-46,y-6); ctx.quadraticCurveTo(x-118,y-26,x-132,y-64); ctx.quadraticCurveTo(x-104,y-40,x-52,y-30); ctx.closePath(); ctx.fill();
+  /* legs */
+  ctx.fillRect(x-40,y-52,26,52); ctx.fillRect(x+16,y-52,26,52);
+  ctx.fillRect(x-46,y-8,36,9); ctx.fillRect(x+12,y-8,36,9);
+  /* body */
+  ctx.beginPath(); ctx.moveTo(x-52,y-46); ctx.quadraticCurveTo(x-58,y-112,x-26,y-126);
+  ctx.quadraticCurveTo(x, -136, x+26,y-126); ctx.quadraticCurveTo(x+58,y-112,x+52,y-46); ctx.closePath(); ctx.fill();
+  /* dorsal spikes */
+  ctx.fillStyle=k.flash>0?'#ffb3a0':'#241532';
+  for(var i=0;i<4;i++){ var sx=x-30+i*20, sy=y-128+i*3; ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx+9,sy-20-i*2); ctx.lineTo(sx+18,sy); ctx.closePath(); ctx.fill(); }
+  /* arms */
+  ctx.fillStyle=k.flash>0?'#ffb3a0':'#17101f';
+  ctx.save(); ctx.translate(x-52,y-104); ctx.rotate(0.5+Math.sin(k.t*0.05)*0.12); ctx.fillRect(-8,0,15,46); ctx.restore();
+  ctx.save(); ctx.translate(x+52,y-104); ctx.rotate(-0.5-Math.sin(k.t*0.05+1)*0.12); ctx.fillRect(-7,0,15,46); ctx.restore();
+  /* head */
+  ctx.beginPath(); ctx.moveTo(x-24,y-126); ctx.quadraticCurveTo(x-28,y-158,x-8,y-164); ctx.lineTo(x+18,y-162); ctx.quadraticCurveTo(x+30,y-150,x+26,y-128); ctx.closePath(); ctx.fill();
+  /* horn + jaw */
+  ctx.beginPath(); ctx.moveTo(x+2,y-162); ctx.lineTo(x+12,y-182); ctx.lineTo(x+20,y-160); ctx.closePath(); ctx.fill();
+  ctx.fillRect(x+8,y-140,22,6);
+  /* eye */
+  ctx.fillStyle='#ffd21f'; ctx.fillRect(x+10,y-150,9,4);
+  ctx.restore();
+}
+function drawKaijuFly(k){
+  var x=k.x,y=k.y, s=k.dead?Math.max(0,1-k.deadT/45):1, flap=Math.sin(k.t*0.22)*16;
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.translate(-x,-y);
+  ctx.fillStyle=k.flash>0?'#ffb3a0':'#17101f';
+  /* wings */
+  ctx.beginPath(); ctx.moveTo(x-8,y-6); ctx.quadraticCurveTo(x-70,y-34-flap,x-104,y-8-flap); ctx.quadraticCurveTo(x-66,y+2,x-14,y+12); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x+8,y-6); ctx.quadraticCurveTo(x+70,y-34-flap,x+104,y-8-flap); ctx.quadraticCurveTo(x+66,y+2,x+14,y+12); ctx.closePath(); ctx.fill();
+  /* body */
+  ctx.beginPath(); ctx.ellipse(x,y,34,20,0,0,Math.PI*2); ctx.fill();
+  /* tail */
+  ctx.beginPath(); ctx.moveTo(x-28,y+8); ctx.quadraticCurveTo(x-58,y+22,x-72,y+12); ctx.quadraticCurveTo(x-56,y+2,x-30,y-2); ctx.closePath(); ctx.fill();
+  /* neck + head */
+  ctx.save(); ctx.translate(x+28,y-8); ctx.rotate(-0.35); ctx.fillRect(0,-7,30,13); ctx.restore();
+  ctx.beginPath(); ctx.ellipse(x+62,y-20,15,10,-0.3,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x+72,y-22); ctx.lineTo(x+88,y-17); ctx.lineTo(x+72,y-13); ctx.closePath(); ctx.fill(); /* beak */
+  ctx.beginPath(); ctx.moveTo(x+54,y-28); ctx.lineTo(x+58,y-42); ctx.lineTo(x+64,y-28); ctx.closePath(); ctx.fill(); /* crest */
+  ctx.fillStyle='#ffd21f'; ctx.beginPath(); ctx.arc(x+64,y-22,2.6,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawKaijuSea(k){
+  var x=k.x,y=k.y;
+  if(k.submerged){
+    /* fin + wake only */
+    ctx.fillStyle='rgba(10,20,40,0.85)';
+    ctx.beginPath(); ctx.moveTo(x-8,GROUND+32); ctx.lineTo(x+2,GROUND+4); ctx.lineTo(x+14,GROUND+32); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(160,225,255,0.55)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(x,GROUND+38,34+Math.sin(k.t*0.15)*6,6,0,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle='rgba(255,210,31,0.9)'; ctx.font='900 13px "Zen Kaku Gothic New"'; ctx.textAlign='center';
+    ctx.fillText('潜水中…浮上を待て', x, GROUND-8);
+    return;
+  }
+  var s=k.dead?Math.max(0,1-k.deadT/45):1;
+  ctx.save(); ctx.translate(x,GROUND+26); ctx.scale(s,s); ctx.translate(-x,-(GROUND+26));
+  ctx.fillStyle=k.flash>0?'#ffb3a0':'#101b2e';
+  /* neck rising from water */
+  ctx.beginPath(); ctx.moveTo(x-20,GROUND+32); ctx.quadraticCurveTo(x-24,y-40,x-10,y-58);
+  ctx.lineTo(x+16,y-58); ctx.quadraticCurveTo(x+26,y-30,x+22,GROUND+32); ctx.closePath(); ctx.fill();
+  /* back humps */
+  ctx.beginPath(); ctx.ellipse(x-58,GROUND+24,30,13,0,Math.PI,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x+62,GROUND+26,26,11,0,Math.PI,Math.PI*2); ctx.fill();
+  /* dorsal spikes on neck */
+  ctx.fillStyle=k.flash>0?'#ffb3a0':'#1b2f4d';
+  for(var i=0;i<3;i++){ ctx.beginPath(); ctx.moveTo(x-16+i*3,y-52+i*20); ctx.lineTo(x-28,y-44+i*20); ctx.lineTo(x-13,y-36+i*20); ctx.closePath(); ctx.fill(); }
+  /* head */
+  ctx.fillStyle=k.flash>0?'#ffb3a0':'#101b2e';
+  ctx.beginPath(); ctx.ellipse(x+2,y-66,24,15,-0.1,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x+18,y-70); ctx.lineTo(x+40,y-63); ctx.lineTo(x+18,y-56); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x-8,y-78); ctx.lineTo(x-2,y-94); ctx.lineTo(x+6,y-79); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ffd21f'; ctx.beginPath(); ctx.arc(x+8,y-69,3,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  /* splash foam */
+  ctx.fillStyle='rgba(200,240,255,0.8)';
+  for(var i=0;i<5;i++){ ctx.beginPath(); ctx.arc(x-24+i*12+Math.sin(k.t*0.2+i)*2,GROUND+32,3.4,0,Math.PI*2); ctx.fill(); }
+}
+function drawWeak(k){
+  if(k.dead) return;
+  if(k.type==='sea'&&k.submerged) return;
+  var wp=weakPos(k);
+  var pulse=1+Math.sin(frame*0.18)*0.18;
+  ctx.save();
+  ctx.strokeStyle='#ff3b2f'; ctx.lineWidth=2.5;
+  ctx.beginPath(); ctx.arc(wp.x,wp.y,(wp.r+7)*pulse,0,Math.PI*2); ctx.stroke();
+  ctx.fillStyle=k.weakFlash>0?'#ffffff':'#ff5d2f';
+  ctx.beginPath(); ctx.arc(wp.x,wp.y,wp.r*0.72*pulse,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#ffd21f';
+  ctx.beginPath(); ctx.arc(wp.x,wp.y,wp.r*0.34*pulse,0,Math.PI*2); ctx.fill();
+  /* corner ticks */
+  ctx.strokeStyle='#ffd21f'; ctx.lineWidth=2;
+  var d=(wp.r+13)*pulse;
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(c){
+    ctx.beginPath(); ctx.moveTo(wp.x+c[0]*d, wp.y+c[1]*d*0.4); ctx.lineTo(wp.x+c[0]*d, wp.y+c[1]*d); ctx.lineTo(wp.x+c[0]*d*0.4, wp.y+c[1]*d); ctx.stroke();
+  });
+  ctx.fillStyle='#ffd21f'; ctx.font='900 12px "Zen Kaku Gothic New"'; ctx.textAlign='center';
+  ctx.fillText('弱点', wp.x, wp.y-d-6);
+  ctx.restore();
+}
+function drawScene(){
+  var type=kaiju?kaiju.type:'land';
+  /* sunset sky */
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#3b0f3f'); g.addColorStop(0.42,'#a11d33'); g.addColorStop(0.68,'#ff6a1e'); g.addColorStop(1,'#ffb347');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  /* sun */
+  ctx.fillStyle='#ffd21f'; ctx.beginPath(); ctx.arc(W*0.72,H*0.36,H*0.16,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,160,60,0.5)'; ctx.beginPath(); ctx.arc(W*0.72,H*0.36,H*0.2,0,Math.PI*2); ctx.fill();
+  /* swirl clouds (OP-style bands) */
+  ctx.fillStyle='rgba(40,8,50,0.35)';
+  for(var i=0;i<4;i++){ var cy=H*0.1+i*H*0.08+Math.sin(frame*0.004+i)*4; ctx.beginPath(); ctx.ellipse((i%2?W*0.24:W*0.8),cy,W*0.22,13,0,0,Math.PI*2); ctx.fill(); }
+  if(type==='sea'){
+    /* ocean */
+    var wg=ctx.createLinearGradient(0,GROUND,0,H); wg.addColorStop(0,'#0d4d73'); wg.addColorStop(1,'#062a4a');
+    ctx.fillStyle=wg; ctx.fillRect(0,GROUND,W,H-GROUND);
+    ctx.strokeStyle='rgba(160,225,255,0.5)'; ctx.lineWidth=2;
+    for(var r=0;r<3;r++){ ctx.beginPath();
+      for(var x=0;x<=W;x+=16){ var yy=GROUND+16+r*Math.max(24,(H-GROUND)/4)+Math.sin(x*0.03+frame*0.05+r*2)*3; x===0?ctx.moveTo(x,yy):ctx.lineTo(x,yy); } ctx.stroke(); }
+    /* distant shore skyline */
+    ctx.fillStyle='#12081f'; ctx.fillRect(0,GROUND-16,W*0.16,18); ctx.fillRect(W*0.86,GROUND-16,W*0.14,18);
+  }else{
+    /* city skyline silhouette */
+    ctx.fillStyle='#12081f';
+    var bx=0, seed=7;
+    while(bx<W){ seed=(seed*37+11)%97; var bw=34+(seed%40), bh=36+((seed*3)%58);
+      ctx.fillRect(bx,GROUND-bh,bw,bh+(H-GROUND)+4); bx+=bw+4; }
+    ctx.fillStyle='#ffd21f';
+    for(var wx=14;wx<W;wx+=46){ for(var wy=0;wy<3;wy++){ if((wx*7+wy*13)%5===0) ctx.fillRect(wx,GROUND-36+wy*16,5,7); } }
+    /* ground */
+    ctx.fillStyle='#0a0512'; ctx.fillRect(0,GROUND,W,H-GROUND);
+    ctx.fillStyle='rgba(255,138,30,0.25)'; ctx.fillRect(0,GROUND,W,3);
+  }
+  if(type==='fly'){
+    ctx.fillStyle='rgba(18,8,31,0.9)';
+    ctx.beginPath(); ctx.ellipse(W*0.19,H*0.87,W*0.24,26,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(W*0.79,H*0.9,W*0.29,24,0,0,Math.PI*2); ctx.fill();
+  }
+}
+function drawPlayer(){
+  if(player.inv>0 && Math.floor(frame/4)%2===0) return; /* blink while invincible */
+  var x=player.x,y=player.y;
+  /* engine flame */
+  ctx.fillStyle='#39e6ff'; ctx.beginPath(); ctx.moveTo(x-5,y+14); ctx.lineTo(x,y+24+Math.random()*8); ctx.lineTo(x+5,y+14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#eaf6ff';
+  /* fuselage */
+  ctx.beginPath(); ctx.moveTo(x,y-22); ctx.quadraticCurveTo(x+7,y-6,x+6,y+12); ctx.lineTo(x-6,y+12); ctx.quadraticCurveTo(x-7,y-6,x,y-22); ctx.closePath(); ctx.fill();
+  /* wings */
+  ctx.fillStyle='#ff3b2f';
+  ctx.beginPath(); ctx.moveTo(x-6,y+2); ctx.lineTo(x-24,y+14); ctx.lineTo(x-6,y+13); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x+6,y+2); ctx.lineTo(x+24,y+14); ctx.lineTo(x+6,y+13); ctx.closePath(); ctx.fill();
+  /* tail fins */
+  ctx.beginPath(); ctx.moveTo(x-5,y+10); ctx.lineTo(x-11,y+18); ctx.lineTo(x-4,y+17); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x+5,y+10); ctx.lineTo(x+11,y+18); ctx.lineTo(x+4,y+17); ctx.closePath(); ctx.fill();
+  /* cockpit */
+  ctx.fillStyle='#123a5e'; ctx.beginPath(); ctx.ellipse(x,y-8,3.6,6.5,0,0,Math.PI*2); ctx.fill();
+  /* defense-force roundel */
+  ctx.fillStyle='#ffd21f'; ctx.beginPath(); ctx.arc(x,y+4,3,0,Math.PI*2); ctx.fill();
+}
+function draw(){
+  ctx.save();
+  if(shake>0) ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
+  drawScene();
+  if(kaiju){
+    if(kaiju.type==='land') drawKaijuLand(kaiju);
+    else if(kaiju.type==='fly') drawKaijuFly(kaiju);
+    else drawKaijuSea(kaiju);
+    drawWeak(kaiju);
+    /* kaiju HP bar */
+    if(state==='play'||state==='waveclear'){
+      var hbw=Math.min(420,W-32), hbx=W/2-hbw/2;
+      ctx.fillStyle='rgba(10,4,18,0.75)'; ctx.fillRect(hbx,14,hbw,20);
+      ctx.fillStyle='#ff3b2f'; ctx.fillRect(hbx+4,18,(hbw-8)*Math.max(0,kaiju.hp/kaiju.maxHp),12);
+      ctx.strokeStyle='#ffd21f'; ctx.lineWidth=1.5; ctx.strokeRect(hbx,14,hbw,20);
+      ctx.fillStyle='#fff4e0'; ctx.font='900 12px "Zen Kaku Gothic New"'; ctx.textAlign='center';
+      ctx.fillText(kaiju.def.name, W/2, 50);
+    }
+  }
+  /* bullets */
+  ctx.fillStyle='#ffe95e';
+  bullets.forEach(function(b){ ctx.fillRect(b.x-2,b.y-9,4,11); ctx.fillStyle='#fff'; ctx.fillRect(b.x-1,b.y-11,2,4); ctx.fillStyle='#ffe95e'; });
+  /* fireballs */
+  fireballs.forEach(function(f){
+    var fg=ctx.createRadialGradient(f.x,f.y,1,f.x,f.y,f.r+6);
+    fg.addColorStop(0,'#fff3b0'); fg.addColorStop(0.45,'#ff8a1e'); fg.addColorStop(1,'rgba(255,59,47,0)');
+    ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(f.x,f.y,f.r+6+Math.sin(f.t*0.6)*1.6,0,Math.PI*2); ctx.fill();
+  });
+  /* beam */
+  if(beamFx){
+    var bt=beamFx.t, bw=bt<4?bt*5:(bt>20?Math.max(0,(26-bt)*3.4):20);
+    var bx=player.x;
+    var grad=ctx.createLinearGradient(bx-bw,0,bx+bw,0);
+    grad.addColorStop(0,'rgba(57,230,255,0)'); grad.addColorStop(0.3,'rgba(57,230,255,0.75)');
+    grad.addColorStop(0.5,'#ffffff'); grad.addColorStop(0.7,'rgba(57,230,255,0.75)'); grad.addColorStop(1,'rgba(57,230,255,0)');
+    ctx.fillStyle=grad; ctx.fillRect(bx-bw,0,bw*2,player.y-16);
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(bx,player.y-18,bw*0.5+3,0,Math.PI*2); ctx.fill();
+    if(lastBeamResult){
+      ctx.font='900 '+(W<600?20:26)+'px "Zen Kaku Gothic New"'; ctx.textAlign='center';
+      ctx.fillStyle=beamFx.dodged?'#ff5d47':'#ffd21f';
+      ctx.strokeStyle='rgba(10,4,18,0.8)'; ctx.lineWidth=5;
+      var msg=beamFx.dodged?'回避された！':lastBeamResult;
+      ctx.strokeText(msg,W/2,120); ctx.fillText(msg,W/2,120);
+    }
+  }
+  /* particles */
+  parts.forEach(function(q){ ctx.globalAlpha=Math.max(0,q.life/30); ctx.fillStyle=q.color; ctx.beginPath(); ctx.arc(q.x,q.y,q.r,0,Math.PI*2); ctx.fill(); });
+  ctx.globalAlpha=1;
+  if(state==='play'||state==='waveclear') drawPlayer();
+  /* wave banner */
+  if(state==='play'&&waveTimer>0){
+    waveTimer--;
+    ctx.fillStyle='rgba(10,4,18,0.55)'; ctx.fillRect(0,H*0.4,W,74);
+    ctx.fillStyle='#ffd21f'; ctx.font='900 '+(W<600?24:34)+'px "Zen Kaku Gothic New"'; ctx.textAlign='center';
+    ctx.fillText('WAVE '+wave+'　'+(kaiju?kaiju.def.name:''), W/2, H*0.4+46);
+  }
+  if(state==='waveclear'){
+    ctx.fillStyle='rgba(10,4,18,0.55)'; ctx.fillRect(0,H*0.4,W,74);
+    ctx.fillStyle='#39e6ff'; ctx.font='900 '+(W<600?24:34)+'px "Zen Kaku Gothic New"'; ctx.textAlign='center';
+    ctx.fillText('怪獣、撃破！ 次の怪獣が接近中…', W/2, H*0.4+46);
+  }
+  ctx.restore();
+}
+
+/* keep the field matched to the screen: portrait phone = tall field, otherwise wide */
+function applyLayout(){
+  var m=computeLayout(); if(m.w===W&&m.h===H) return;
+  var sx=m.w/W, sy=m.h/H;
+  W=m.w; H=m.h; GROUND=Math.round(H*0.748); cv.width=W; cv.height=H;
+  if(player){ player.x*=sx; player.y*=sy; }
+  if(kaiju){ kaiju.x*=sx; kaiju.y*=sy; kaiju.baseY*=sy; }
+  bullets.forEach(function(b){ b.x*=sx; b.y*=sy; });
+  fireballs.forEach(function(f){ f.x*=sx; f.y*=sy; });
+}
+window.addEventListener('resize',applyLayout);
+window.addEventListener('orientationchange',function(){ setTimeout(applyLayout,60); });
+
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+resetPlayer(); resetFx(); updateHud();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
